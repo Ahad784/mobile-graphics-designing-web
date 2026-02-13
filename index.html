@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mobile Designer Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-app: #121212;
+            --bg-panel: #1e1e1e;
+            --primary: #3b82f6;
+            --text: #ffffff;
+            --text-muted: #a1a1aa;
+            --border: #27272a;
+            --bottom-nav-height: 60px;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-app);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* Prevent pull-to-refresh */
+        }
+
+        /* Top Bar */
+        .top-bar {
+            height: 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 15px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            z-index: 100;
+        }
+
+        .logo { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+        .logo i { color: var(--primary); }
+        
+        .action-btn {
+            background: none;
+            border: none;
+            color: var(--primary);
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        /* Canvas Area */
+        .canvas-area {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #2a2a2a;
+            position: relative;
+            overflow: hidden;
+            background-image: radial-gradient(#444 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .canvas-container {
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            height: var(--bottom-nav-height);
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: var(--text-muted);
+            font-size: 10px;
+            padding: 5px 15px;
+        }
+
+        .nav-item i { font-size: 20px; }
+        .nav-item.active { color: var(--primary); }
+
+        /* Slide-up Panels (Drawers) */
+        .panel {
+            position: fixed;
+            bottom: var(--bottom-nav-height);
+            left: 0;
+            width: 100%;
+            background: var(--bg-panel);
+            border-top-left-radius: 16px;
+            border-top-right-radius: 16px;
+            transform: translateY(110%);
+            transition: transform 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+            max-height: 60vh;
+            overflow-y: auto;
+            z-index: 90;
+            padding-bottom: 20px;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.3);
+        }
+
+        .panel.open { transform: translateY(0); }
+
+        .panel-header {
+            padding: 15px;
+            text-align: center;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-muted);
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        /* Grid for Tools */
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            padding: 20px;
+        }
+
+        .tool-icon {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            background: #2a2a2a;
+            padding: 15px 5px;
+            border-radius: 12px;
+            font-size: 11px;
+            color: var(--text);
+        }
+        
+        .tool-icon:active { background: var(--primary); color: white; }
+        .tool-icon i { font-size: 18px; }
+
+        /* Controls (Sliders, etc) */
+        .control-list {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .control-row label { min-width: 60px; font-size: 12px; color: var(--text-muted); }
+        .control-row input[type="range"] { flex: 1; }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: #333;
+            height: 4px;
+            border-radius: 2px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--primary);
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        /* Nudge Controls */
+        .nudge-pad {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 5px;
+            width: 120px;
+            margin: 0 auto;
+        }
+        .nudge-btn {
+            background: #333; border: none; padding: 10px; border-radius: 4px; color: white;
+        }
+        .nudge-btn:active { background: var(--primary); }
+
+        /* Hidden elements */
+        #three-container { display: none; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="logo"><i class="fas fa-mobile-alt"></i> MobileDesign</div>
+        <button class="action-btn" onclick="app.exportImage()">SAVE</button>
+    </div>
+
+    <div class="canvas-area" id="canvas-area">
+        <canvas id="c"></canvas>
+    </div>
+
+    <div id="panel-add" class="panel">
+        <div class="panel-header">Add Element</div>
+        <div class="tools-grid">
+            <div class="tool-icon" onclick="app.addRect()"><i class="far fa-square"></i>Rect</div>
+            <div class="tool-icon" onclick="app.addCircle()"><i class="far fa-circle"></i>Circle</div>
+            <div class="tool-icon" onclick="app.addTriangle()"><i class="fas fa-play" style="transform:rotate(-90deg)"></i>Tri</div>
+            <div class="tool-icon" onclick="app.addText()"><i class="fas fa-font"></i>Text</div>
+            <div class="tool-icon" onclick="document.getElementById('img-upload').click()"><i class="far fa-image"></i>Photo</div>
+            <div class="tool-icon" onclick="app.add3D('cube')"><i class="fas fa-cube"></i>Cube</div>
+        </div>
+        <input type="file" id="img-upload" hidden accept="image/*" onchange="app.uploadImage(this)">
+    </div>
+
+    <div id="panel-edit" class="panel">
+        <div class="panel-header" id="edit-header">Properties</div>
+        <div class="control-list">
+            <div class="control-row">
+                <label>Color</label>
+                <input type="color" id="prop-color" onchange="app.setProp('fill', this.value)" style="width: 100%; height: 40px; border:none; border-radius: 8px;">
+            </div>
+            
+            <div class="control-row">
+                <label>Opacity</label>
+                <input type="range" min="0" max="1" step="0.1" id="prop-opacity" oninput="app.setProp('opacity', this.value)">
+            </div>
+            
+            <div class="control-row">
+                <label>Angle</label>
+                <input type="range" min="0" max="360" id="prop-angle" oninput="app.setProp('angle', this.value)">
+            </div>
+
+            <div style="text-align: center; margin-top: 10px; font-size: 12px; color: #666;">Precision Nudge</div>
+            <div class="nudge-pad">
+                <div></div><button class="nudge-btn" onclick="app.nudge(0, -2)"><i class="fas fa-chevron-up"></i></button><div></div>
+                <button class="nudge-btn" onclick="app.nudge(-2, 0)"><i class="fas fa-chevron-left"></i></button>
+                <button class="nudge-btn"><i class="fas fa-arrows-alt"></i></button>
+                <button class="nudge-btn" onclick="app.nudge(2, 0)"><i class="fas fa-chevron-right"></i></button>
+                <div></div><button class="nudge-btn" onclick="app.nudge(0, 2)"><i class="fas fa-chevron-down"></i></button><div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="panel-layers" class="panel">
+        <div class="panel-header">Layers & Actions</div>
+        <div class="tools-grid">
+            <div class="tool-icon" onclick="app.layer('up')"><i class="fas fa-arrow-up"></i>Front</div>
+            <div class="tool-icon" onclick="app.layer('down')"><i class="fas fa-arrow-down"></i>Back</div>
+            <div class="tool-icon" onclick="app.clone()"><i class="far fa-copy"></i>Clone</div>
+            <div class="tool-icon" style="color: #ef4444;" onclick="app.deleteObj()"><i class="fas fa-trash"></i>Delete</div>
+        </div>
+        <div class="control-list">
+            <div class="control-row">
+                 <label>Bg Color</label>
+                 <input type="color" onchange="app.setBg(this.value)" value="#2a2a2a" style="width:100%; height:40px;">
+            </div>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="app.togglePanel('panel-add', this)">
+            <i class="fas fa-plus-circle"></i>
+            <span>Add</span>
+        </div>
+        <div class="nav-item" onclick="app.togglePanel('panel-edit', this)">
+            <i class="fas fa-sliders-h"></i>
+            <span>Edit</span>
+        </div>
+        <div class="nav-item" onclick="app.togglePanel('panel-layers', this)">
+            <i class="fas fa-layer-group"></i>
+            <span>Layers</span>
+        </div>
+    </div>
+
+    <div id="three-container"></div>
+
+    <script>
+        class MobileApp {
+            constructor() {
+                this.canvas = null;
+                this.threeScene = null;
+                this.threeRenderer = null;
+                this.threeMesh = null;
+                
+                this.initCanvas();
+                this.initThree();
+                this.initEvents();
+            }
+
+            initCanvas() {
+                // Responsive calculation
+                const width = window.innerWidth * 0.95;
+                const height = window.innerHeight * 0.6;
+
+                this.canvas = new fabric.Canvas('c', {
+                    width: width,
+                    height: height,
+                    backgroundColor: '#ffffff',
+                    preserveObjectStacking: true,
+                    selection: true // Enable drag selection
+                });
+            }
+
+            initThree() {
+                const container = document.getElementById('three-container');
+                this.threeScene = new THREE.Scene();
+                this.threeCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
+                this.threeCamera.position.z = 3;
+                this.threeRenderer = new THREE.WebGLRenderer({ alpha: true, preserveDrawingBuffer: true });
+                this.threeRenderer.setSize(512, 512);
+                container.appendChild(this.threeRenderer.domElement);
+                
+                const light = new THREE.DirectionalLight(0xffffff, 1);
+                light.position.set(1, 1, 1);
+                this.threeScene.add(light);
+                this.threeScene.add(new THREE.AmbientLight(0xffffff, 0.5));
+            }
+
+            initEvents() {
+                // Auto-open Edit panel on selection
+                this.canvas.on('selection:created', () => this.updateUI());
+                this.canvas.on('selection:updated', () => this.updateUI());
+                this.canvas.on('selection:cleared', () => {
+                    document.getElementById('edit-header').innerText = "No Selection";
+                });
+                
+                // Handle Window Resize
+                window.addEventListener('resize', () => {
+                   this.canvas.setDimensions({
+                       width: window.innerWidth * 0.95,
+                       height: window.innerHeight * 0.6
+                   });
+                });
+            }
+
+            // --- UI LOGIC ---
+            togglePanel(panelId, btn) {
+                // Close all
+                document.querySelectorAll('.panel').forEach(p => p.classList.remove('open'));
+                document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+
+                // Open selected
+                document.getElementById(panelId).classList.add('open');
+                if(btn) btn.classList.add('active');
+            }
+
+            updateUI() {
+                const obj = this.canvas.getActiveObject();
+                if(!obj) return;
+                
+                document.getElementById('edit-header').innerText = "Edit: " + (obj.type);
+                
+                // Update controls values
+                document.getElementById('prop-opacity').value = obj.opacity;
+                document.getElementById('prop-angle').value = obj.angle;
+                document.getElementById('prop-color').value = obj.fill;
+                
+                // Auto switch to edit tab if user touches object
+                this.togglePanel('panel-edit', document.querySelectorAll('.nav-item')[1]);
+            }
+
+            // --- TOOLS ---
+            addRect() {
+                const rect = new fabric.Rect({ left: 100, top: 100, fill: '#3b82f6', width: 80, height: 80 });
+                this.add(rect);
+            }
+            
+            addCircle() {
+                const circ = new fabric.Circle({ left: 120, top: 120, fill: '#ef4444', radius: 40 });
+                this.add(circ);
+            }
+            
+            addTriangle() {
+                const tri = new fabric.Triangle({ left: 140, top: 100, fill: '#10b981', width: 80, height: 80 });
+                this.add(tri);
+            }
+
+            addText() {
+                const text = new fabric.IText('Tap to Edit', { 
+                    left: 100, top: 100, 
+                    fill: '#333', 
+                    fontSize: 24,
+                    fontFamily: 'sans-serif'
+                });
+                this.add(text);
+            }
+
+            uploadImage(input) {
+                const file = input.files[0];
+                if(!file) return;
+                const reader = new FileReader();
+                reader.onload = (f) => {
+                    fabric.Image.fromURL(f.target.result, (img) => {
+                        img.scaleToWidth(200);
+                        this.add(img);
+                    });
+                };
+                reader.readAsDataURL(file);
+                input.value = ''; // reset
+            }
+
+            add3D(type) {
+                if(this.threeMesh) this.threeScene.remove(this.threeMesh);
+                
+                const geometry = new THREE.BoxGeometry();
+                const material = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
+                this.threeMesh = new THREE.Mesh(geometry, material);
+                
+                // Random rotation
+                this.threeMesh.rotation.x = 0.5;
+                this.threeMesh.rotation.y = 0.5;
+                
+                this.threeScene.add(this.threeMesh);
+                this.threeRenderer.render(this.threeScene, this.threeCamera);
+                
+                const data = this.threeRenderer.domElement.toDataURL();
+                fabric.Image.fromURL(data, (img) => {
+                    img.set({left:100, top:100});
+                    img.scaleToWidth(150);
+                    this.add(img);
+                });
+            }
+
+            add(obj) {
+                this.canvas.add(obj);
+                this.canvas.setActiveObject(obj);
+                this.canvas.renderAll();
+                this.updateUI();
+            }
+
+            // --- MANIPULATION ---
+            setProp(key, val) {
+                const obj = this.canvas.getActiveObject();
+                if(!obj) return;
+                
+                if(key === 'angle') val = parseInt(val);
+                if(key === 'opacity') val = parseFloat(val);
+                
+                obj.set(key, val);
+                this.canvas.requestRenderAll();
+            }
+
+            nudge(x, y) {
+                const obj = this.canvas.getActiveObject();
+                if(!obj) return;
+                obj.set({ left: obj.left + x, top: obj.top + y });
+                this.canvas.requestRenderAll();
+            }
+
+            layer(action) {
+                const obj = this.canvas.getActiveObject();
+                if(!obj) return;
+                if(action === 'up') this.canvas.bringForward(obj);
+                else this.canvas.sendBackwards(obj);
+                this.canvas.requestRenderAll();
+            }
+
+            clone() {
+                const obj = this.canvas.getActiveObject();
+                if(!obj) return;
+                obj.clone((cloned) => {
+                    this.canvas.discardActiveObject();
+                    cloned.set({
+                        left: cloned.left + 20,
+                        top: cloned.top + 20
+                    });
+                    this.canvas.add(cloned);
+                    this.canvas.setActiveObject(cloned);
+                    this.canvas.requestRenderAll();
+                });
+            }
+
+            deleteObj() {
+                const obj = this.canvas.getActiveObject();
+                if(obj) {
+                    this.canvas.remove(obj);
+                    this.canvas.discardActiveObject();
+                    document.getElementById('edit-header').innerText = "No Selection";
+                }
+            }
+
+            setBg(color) {
+                this.canvas.setBackgroundColor(color, this.canvas.renderAll.bind(this.canvas));
+            }
+
+            exportImage() {
+                const data = this.canvas.toDataURL({ format: 'png', quality: 0.9 });
+                const link = document.createElement('a');
+                link.download = 'mobile-design.png';
+                link.href = data;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+
+        const app = new MobileApp();
+        
+        // Initial panel state
+        setTimeout(() => {
+            app.togglePanel('panel-add', document.querySelectorAll('.nav-item')[0]);
+        }, 500);
+
+    </script>
+</body>
+</html>
